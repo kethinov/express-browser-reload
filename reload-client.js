@@ -1,19 +1,27 @@
 /* eslint-env browser */
 (function reload () {
-  // the websocket lives on the same host and port as the page, so the page's own origin is the socket url with the scheme swapped: http -> ws, https -> wss
-  const socketUrl = window.location.origin.replace(/^http/, 'ws')
+  // the websocket lives at the same url this script was served from, with the scheme swapped: http -> ws, https -> wss
+  // `document.currentScript` is only set while the script first runs, so the url has to be worked out now rather than later on
+  const socketUrl = new URL(document.currentScript?.src || '/express-browser-reload.js', window.location.href)
+  socketUrl.protocol = socketUrl.protocol.replace(/^http/, 'ws')
+  socketUrl.search = ''
+  socketUrl.hash = ''
 
   const reconnectDelay = 250 // milliseconds to wait between attempts to reach the server
 
   // giving up eventually keeps a page that was left open against a server that is never coming back from retrying silently forever
   const maxAttempts = 1000
 
+  // how long to hold off a reload while the user is navigating away, which gives the navigation time to replace the page itself
+  const navigationGracePeriod = 1000
+
   let attempts = 0
 
-  // the socket has to close at least once before an open event is allowed to reload the page, otherwise the socket opening on the very first page load would reload immediately and loop forever
-  let serverWentDown = false
+  // the server sends an id unique to each time it starts up as soon as the socket opens, so a reconnect only reloads the page when it reaches a server that has restarted, not when the connection merely dropped
+  let bootId
 
-  // set when the user navigates away, so that a socket closing as part of the navigation doesn't reload the page out from under it
+  // set when the user starts navigating away, so that the reload doesn't cancel a navigation that is already underway
+  // it's never cleared, because `beforeunload` also fires for things that leave the page in place, such as downloads or a cancelled "leave site?" prompt; a reload during a navigation is delayed rather than skipped, so a page that turns out to still be here reloads anyway
   let navigatingAway = false
 
   function connect () {
@@ -23,25 +31,27 @@
 
       const socket = new WebSocket(socketUrl)
 
-      // the server is back up, so if it had gone down this is the moment to pick up whatever changed
       socket.onopen = () => {
         attempts = 0 // only consecutive failures count toward giving up, so a long lived page that reconnects many times never runs out of attempts
-        if (serverWentDown && !navigatingAway) {
-          serverWentDown = false
-          window.location.reload()
+      }
+
+      socket.onmessage = (event) => {
+        if (bootId === undefined) bootId = event.data
+        else if (event.data !== bootId) {
+          // the server restarted, so this is the moment to pick up whatever changed
+          if (navigatingAway) setTimeout(() => window.location.reload(), navigationGracePeriod)
+          else window.location.reload()
         }
       }
 
-      // the server going away closes the socket, so keep retrying until it answers again and the open handler above takes over
-      socket.onclose = () => {
-        serverWentDown = true
-        connect()
-      }
+      // the server going away closes the socket, so keep retrying until it answers again and the message handler above takes over
+      socket.onclose = connect
     }, reconnectDelay)
   }
 
-  // wait for the page to finish loading before connecting for the first time
-  window.addEventListener('DOMContentLoaded', connect)
+  // wait for the page to finish loading before connecting for the first time, unless it already has, as it will for a script that was added to the page late
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', connect)
+  else connect()
 
   window.addEventListener('beforeunload', () => { navigatingAway = true })
 })()

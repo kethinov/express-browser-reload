@@ -1,3 +1,17 @@
+## 5.1.0
+
+- Breaking: Raised the minimum Node.js version to 22.21.0 or 24.9.0.
+- Changed the client script to connect to the server the script was loaded from rather than to the page's own origin.
+- Fixed a crash: A client resetting its connection, as happens when a tab crashes or the network drops, would crash the server with an uncaught `ECONNRESET`.
+- Fixed a leak: The server never noticed a page closing its WebSocket, so every page view left a socket open until the server shut down. The server now notices the client hanging up, and answers a WebSocket close frame with one of its own.
+- Fixed `Upgrade` requests that aren't WebSocket handshakes, such as the `Upgrade: h2c` that `curl --http2` sends, hanging forever. They are now served as ordinary requests unless your app has an `upgrade` listener of its own.
+- Fixed `express-browser-reload` answering WebSocket handshakes meant for other WebSocket libraries on the same server. The client now connects its WebSocket at the script's own route, and only handshakes on that path are answered. Handshakes with a missing key or an unsupported WebSocket version now get a `400` response.
+- Fixed pages reloading when their connection dropped but the server never restarted, such as after a network blip or waking from sleep. The server now sends an ID unique to each startup, and the client reloads only when it reconnects to a server with a different ID.
+- Fixed reloading switching itself off for good after a `beforeunload` that didn't leave the page, such as clicking a download link or cancelling a "leave site?" prompt.
+- Fixed the client script never connecting when it is added to the page after `DOMContentLoaded`, such as with `async` or by another script.
+- Removed a redundant `server.closeIdleConnections()` call from the `server.close()` wrapper; `server.close()` already does this itself.
+- Updated dependencies.
+
 ## 5.0.0
 
 - Breaking: Dropped support for Node 20.
