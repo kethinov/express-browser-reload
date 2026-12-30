@@ -10,14 +10,16 @@ app.get('/', (req, res) => {
   </head>
   <body>
     <p>express-browser-reload express sample</p>
-    <!-- all you have to do is include the reload script and have it be on every page of your project -->
-    <!-- you do not create this route, reload creates it for you automatically -->
+    <!-- include this script on every page of your project. express-browser-reload creates the route for it -->
     <script src="/express-browser-reload.js"></script>
   </body>
 </html>`)
 })
 
-const server = app.listen(3000, () => console.log('🎧 express-browser-reload express sample app server is running on http://localhost:3000'))
+const server = app.listen(3000, (error) => {
+  if (error) throw error
+  console.log('🎧 express-browser-reload express sample app server is running on http://localhost:3000')
+})
 
 // params for express-browser-reload (currently set to the defaults)
 const params = {

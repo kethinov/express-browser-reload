@@ -1,7 +1,7 @@
 {
   "name": "express-browser-reload",
   "description": "✨ Node.js module to refresh your browser when your Express server restarts.",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "author": "Roosevelt Framework Team <rooseveltframework@gmail.com>",
   "contributors": [
     {
@@ -40,18 +40,19 @@
     "USAGE.md"
   ],
   "engines": {
-    "node": "^22.21.0 || >=24.9.0"
+    "node": "^22.22.0 || >=24.9.0"
   },
   "devDependencies": {
+    "c8": "12.0.0",
     "express": "5.3.0",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "standard": "17.1.2"
   },
   "scripts": {
     "sample": "node sampleApps/express/server.js",
     "lint": "standard",
     "lint-fix": "standard --fix",
-    "test": "node --test --test-timeout=90000 \"test/**/*.test.js\"",
-    "coverage": "node --test --test-timeout=90000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"sampleApps/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage.lcov \"test/**/*.test.js\""
+    "test": "node --test --test-force-exit --test-timeout=90000 \"test/**/*.test.js\"",
+    "coverage": "c8 --100 --exclude=test --exclude=sampleApps --reporter=text --reporter=lcov node --test --test-force-exit --test-reporter=spec --test-timeout=90000 \"test/**/*.test.js\""
   }
 }

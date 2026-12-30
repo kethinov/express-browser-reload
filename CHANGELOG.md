@@ -1,3 +1,11 @@
+## 5.2.0
+
+- Added a `reload()` method to the returned object, which reloads every connected page without restarting the server.
+- Fixed pages not reloading when the module is given a router mounted on a prefix.
+- Fixed pages not reloading when the server restarts before they have connected to it.
+- Fixed pages not reloading when the same server object is closed and then listens again.
+- Updated dependencies.
+
 ## 5.1.0
 
 - Breaking: Raised the minimum Node.js version to 22.21.0 or 24.9.0.
