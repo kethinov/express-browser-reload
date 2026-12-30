@@ -1,57 +1,36 @@
 /* eslint-env browser */
-(function reload () {
-  // the websocket lives at the same url this script was served from, with the scheme swapped: http -> ws, https -> wss
-  // `document.currentScript` is only set while the script first runs, so the url has to be worked out now rather than later on
+(function () {
+  // the websocket's url is this script's url with http swapped for ws, or https for wss. `document.currentScript` is only set while the script first runs
   const socketUrl = new URL(document.currentScript?.src || '/express-browser-reload.js', window.location.href)
-  socketUrl.protocol = socketUrl.protocol.replace(/^http/, 'ws')
-  socketUrl.search = ''
-  socketUrl.hash = ''
+  socketUrl.protocol = socketUrl.protocol.replace('http', 'ws')
+  socketUrl.hash = '' // websocket urls can't have a hash
 
   const reconnectDelay = 250 // milliseconds to wait between attempts to reach the server
-
-  // giving up eventually keeps a page that was left open against a server that is never coming back from retrying silently forever
-  const maxAttempts = 1000
-
-  // how long to hold off a reload while the user is navigating away, which gives the navigation time to replace the page itself
-  const navigationGracePeriod = 1000
+  const maxAttempts = 1000 // failed attempts in a row before giving up
+  const navigationGracePeriod = 1000 // milliseconds to delay a reload by while the user is navigating away, so that it doesn't cancel the navigation
 
   let attempts = 0
-
-  // the server sends an id unique to each time it starts up as soon as the socket opens, so a reconnect only reloads the page when it reaches a server that has restarted, not when the connection merely dropped
-  let bootId
-
-  // set when the user starts navigating away, so that the reload doesn't cancel a navigation that is already underway
-  // it's never cleared, because `beforeunload` also fires for things that leave the page in place, such as downloads or a cancelled "leave site?" prompt; a reload during a navigation is delayed rather than skipped, so a page that turns out to still be here reloads anyway
+  let bootId // identifies the server this page came from
   let navigatingAway = false
 
   function connect () {
-    setTimeout(() => {
-      // throwing surfaces this as an uncaught error in the console rather than leaving the page looking like it's still watching for changes when it has stopped
-      if (++attempts > maxAttempts) throw new Error(`express-browser-reload: gave up trying to reach the server at ${socketUrl} after ${maxAttempts} attempts over about ${Math.round(maxAttempts * reconnectDelay / 1000)} seconds. Reload the page once the server is back up.`)
+    // an uncaught error shows in the console that the page has stopped watching for changes
+    if (++attempts > maxAttempts) throw new Error(`express-browser-reload: gave up trying to reach the server at ${socketUrl} after ${maxAttempts} attempts over about ${Math.round(maxAttempts * reconnectDelay / 1000)} seconds. Reload the page once the server is back up.`)
 
-      const socket = new WebSocket(socketUrl)
+    const socket = new WebSocket(socketUrl)
 
-      socket.onopen = () => {
-        attempts = 0 // only consecutive failures count toward giving up, so a long lived page that reconnects many times never runs out of attempts
-      }
+    // the server sends its boot id as soon as the socket opens
+    socket.onmessage = (event) => {
+      // if it took more than one attempt to get the first id, the server this page came from has already gone away
+      if (bootId === undefined && attempts === 1) bootId = event.data
+      else if (event.data !== bootId) setTimeout(() => window.location.reload(), navigatingAway ? navigationGracePeriod : 0)
+      attempts = 0
+    }
 
-      socket.onmessage = (event) => {
-        if (bootId === undefined) bootId = event.data
-        else if (event.data !== bootId) {
-          // the server restarted, so this is the moment to pick up whatever changed
-          if (navigatingAway) setTimeout(() => window.location.reload(), navigationGracePeriod)
-          else window.location.reload()
-        }
-      }
-
-      // the server going away closes the socket, so keep retrying until it answers again and the message handler above takes over
-      socket.onclose = connect
-    }, reconnectDelay)
+    socket.onclose = () => setTimeout(connect, reconnectDelay)
   }
+  connect()
 
-  // wait for the page to finish loading before connecting for the first time, unless it already has, as it will for a script that was added to the page late
-  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', connect)
-  else connect()
-
+  // this also fires for downloads and canceled "leave site?" prompts, so it only delays a reload
   window.addEventListener('beforeunload', () => { navigatingAway = true })
 })()
